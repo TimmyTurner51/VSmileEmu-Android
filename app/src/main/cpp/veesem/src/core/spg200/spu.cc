@@ -107,10 +107,12 @@ void Spu::GenerateSample() {
   wave_out_l_ = left_final ^ 0x8000;
   wave_out_r_ = right_final ^ 0x8000;
 
-  audio_buffer_[audio_buffer_pos_++] = wave_out_l_;
-  audio_buffer_[audio_buffer_pos_++] = wave_out_r_;
-  if (audio_buffer_pos_ == audio_buffer_.size() + 1)
-    audio_buffer_pos_ = 0;
+  // Keep complete stereo pairs until GetAudio drains this frame. A delayed
+  // consumer must not let the next pair overwrite adjacent SPU state.
+  if (audio_buffer_pos_ + 2 <= audio_buffer_.size()) {
+    audio_buffer_[audio_buffer_pos_++] = wave_out_l_;
+    audio_buffer_[audio_buffer_pos_++] = wave_out_r_;
+  }
 }
 
 void Spu::UpdateEnvelopes() {

@@ -77,15 +77,8 @@ class EmulatorCore {
         nativeRunFrame()
     }
     
-    /**
-     * Get the current video frame buffer (320x240x2 bytes, RGB565)
-     * @return Frame buffer as ByteArray, or null if not initialized
-     */
-    fun getFrameBuffer(): ByteArray? {
-        if (!initialized) return null
-        return nativeGetFrameBuffer()
-    }
-    
+    fun render(target: java.nio.ByteBuffer): Boolean = initialized && nativeRender(target)
+
     /**
      * Get audio samples for the current frame (stereo 16-bit)
      * @return Audio samples as ShortArray, or null if not initialized
@@ -140,8 +133,11 @@ class EmulatorCore {
         usePAL: Boolean
     ): Boolean
     
+    fun lights(): Int = if (initialized) nativeLights() else 0
+
+    private external fun nativeLights(): Int
     private external fun nativeRunFrame()
-    private external fun nativeGetFrameBuffer(): ByteArray?
+    private external fun nativeRender(target: java.nio.ByteBuffer): Boolean
     private external fun nativeGetAudioSamples(): ShortArray?
     private external fun nativeSendInput(
         enter: Boolean,
@@ -158,8 +154,3 @@ class EmulatorCore {
     private external fun nativePressOnButton(pressed: Boolean)
     private external fun nativeDestroy()
 }
-
-
-
-
-

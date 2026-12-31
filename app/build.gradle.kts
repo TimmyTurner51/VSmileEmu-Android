@@ -11,8 +11,8 @@ android {
         applicationId = "com.vsmileemu.android"
         minSdk = 26  // Android 8.0 for AAudio support
         targetSdk = 34
-        versionCode = 1
-        versionName = "1.0.0"
+        versionCode = 2
+        versionName = "0.3.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables {
@@ -48,9 +48,12 @@ android {
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
             )
-            signingConfig = signingConfigs.getByName("debug")
+            // Sign the unsigned release APK outside the build with the project release key.
         }
         debug {
+            applicationIdSuffix = ".preview"
+            versionNameSuffix = "-preview"
+            resValue("string", "preview_name", "VSmile Preview")
             isMinifyEnabled = false
             isDebuggable = true
         }
@@ -133,6 +136,3 @@ dependencies {
     debugImplementation("androidx.compose.ui:ui-tooling")
     debugImplementation("androidx.compose.ui:ui-test-manifest")
 }
-
-
-

@@ -2,7 +2,6 @@ package com.vsmileemu.android
 
 import android.content.Intent
 import android.os.Bundle
-import android.util.Log
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
@@ -24,51 +23,20 @@ import com.vsmileemu.android.ui.rombrowser.RomBrowserViewModel
 import com.vsmileemu.android.ui.setup.SetupWizardScreen
 import com.vsmileemu.android.ui.theme.VSmileEmulatorTheme
 import com.vsmileemu.android.util.CrashHandler
-import com.vsmileemu.android.util.FileLogger
-import com.vsmileemu.android.util.StorageHelper
 import com.vsmileemu.android.util.copyToClipboard
 import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
-    
-    companion object {
-        private const val TAG = "MainActivity"
-    }
     
     private lateinit var appPreferences: AppPreferences
     
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         
-        // Log at ERROR level to ensure it shows up in logcat
-        Log.e(TAG, "═══════════════════════════════════════════")
-        Log.e(TAG, "MainActivity.onCreate() STARTED")
-        Log.e(TAG, "═══════════════════════════════════════════")
-        
         enableEdgeToEdge()
-        
         appPreferences = AppPreferences(this)
-        Log.i(TAG, "AppPreferences created")
-        
-        // Initialize file logger
-        lifecycleScope.launch {
-            val storageUri = appPreferences.getStorageUri()
-            FileLogger.initialize(this@MainActivity, storageUri)
-            FileLogger.log("MainActivity started")
-        }
-        
-        // Check for previous crash
         val crashLog = CrashHandler.getLastCrash(this)
-        if (crashLog != null) {
-            Log.w(TAG, "Previous crash detected!")
-            Log.w(TAG, "Crash log length: ${crashLog.length} characters")
-            Log.w(TAG, "First 200 chars: ${crashLog.take(200)}")
-        } else {
-            Log.i(TAG, "No previous crash log found")
-            val crashFile = java.io.File(filesDir, "last_crash.txt")
-            Log.i(TAG, "Crash file exists: ${crashFile.exists()}, path: ${crashFile.absolutePath}")
-        }
-        
+
         setContent {
             VSmileEmulatorTheme {
                 var showCrashDialog by remember { mutableStateOf(crashLog != null) }
@@ -93,13 +61,7 @@ class MainActivity : ComponentActivity() {
                 
                 if (!setupCompleted) {
                     // Show setup wizard for first-time users
-                    SetupWizardScreen(
-                        onSetupComplete = {
-                            lifecycleScope.launch {
-                                appPreferences.setSetupCompleted(true)
-                            }
-                        }
-                    )
+                    SetupWizardScreen()
                 } else if (showSettings) {
                     // Handle back button to return to ROM list
                     BackHandler {
@@ -108,10 +70,15 @@ class MainActivity : ComponentActivity() {
                     
                     // Show settings screen
                     val storageUri by appPreferences.storageUri.collectAsStateWithLifecycle(null)
-                    val showFps by appPreferences.showFps.collectAsStateWithLifecycle(true)
+                    val showFps by appPreferences.showFps.collectAsStateWithLifecycle(false)
+                    val config by appPreferences.emulatorConfig.collectAsStateWithLifecycle(
+                        com.vsmileemu.android.data.model.EmulatorConfig()
+                    )
                     
                     com.vsmileemu.android.ui.settings.AppSettingsScreen(
-                        currentStoragePath = storageUri?.toString(),
+                        currentStoragePath = storageUri?.lastPathSegment?.substringAfter(':'),
+                        timing = config.videoTiming,
+                        onTiming = { lifecycleScope.launch { appPreferences.setVideoTiming(it) } },
                         showFps = showFps,
                         onBack = { showSettings = false },
                         onChangeStorageLocation = {
@@ -128,9 +95,11 @@ class MainActivity : ComponentActivity() {
                     )
                 } else {
                     // Show main app (ROM browser)
-                    val storageHelper = StorageHelper(this@MainActivity)
-                    val romRepository = RomRepository(this@MainActivity, storageHelper)
-                    val viewModel = RomBrowserViewModel(romRepository, appPreferences)
+                    val viewModel = androidx.lifecycle.viewmodel.compose.viewModel<RomBrowserViewModel> {
+                        RomBrowserViewModel(RomRepository(applicationContext), AppPreferences(applicationContext))
+                    }
+                    val folder by appPreferences.storageUri.collectAsStateWithLifecycle(null)
+                    LaunchedEffect(folder) { if (folder != null) viewModel.loadRoms() }
                     
                     RomBrowserScreen(
                         viewModel = viewModel,
@@ -202,6 +171,3 @@ fun CrashReportDialog(
         }
     )
 }
-
-
-

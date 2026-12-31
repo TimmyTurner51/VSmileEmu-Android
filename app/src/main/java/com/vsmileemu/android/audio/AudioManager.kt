@@ -22,9 +22,9 @@ class AudioManager {
     }
     
     private var audioTrack: AudioTrack? = null
-    private var isPlaying = false
+    @Volatile private var isPlaying = false
     private val audioScope = CoroutineScope(Dispatchers.IO)
-    private var audioQueue = Channel<ShortArray>(capacity = 4)
+    @Volatile private var audioQueue = Channel<ShortArray>(capacity = 4)
     private var audioJob: Job? = null
     private var droppedSamples = 0
     
@@ -32,6 +32,7 @@ class AudioManager {
      * Initialize the audio system
      */
     fun initialize() {
+        if (audioTrack != null) return
         try {
             val minBufferSize = AudioTrack.getMinBufferSize(
                 SAMPLE_RATE,
@@ -76,9 +77,8 @@ class AudioManager {
             audioTrack?.let { track ->
                 if (!isPlaying) {
                     // Recreate channel if it was closed
-                    if (audioQueue.isClosedForSend) {
-                        audioQueue = Channel(capacity = 4)
-                    }
+                    val queue = Channel<ShortArray>(capacity = 4)
+                    audioQueue = queue
                     
                     track.play()
                     isPlaying = true
@@ -88,7 +88,7 @@ class AudioManager {
                     droppedSamples = 0
                     audioJob = audioScope.launch {
                         try {
-                            for (samples in audioQueue) {
+                            for (samples in queue) {
                                 if (isPlaying && samples.isNotEmpty()) {
                                     // Use blocking write for smooth playback
                                     val written = track.write(samples, 0, samples.size)
@@ -170,4 +170,3 @@ class AudioManager {
      */
     fun isPlaying(): Boolean = isPlaying
 }
-

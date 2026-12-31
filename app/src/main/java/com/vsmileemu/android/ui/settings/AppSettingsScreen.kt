@@ -1,131 +1,60 @@
 package com.vsmileemu.android.ui.settings
 
+import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ArrowBack
-import androidx.compose.material.icons.filled.Folder
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
-import androidx.compose.ui.Alignment
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.vsmileemu.android.ui.rombrowser.CartridgeArt
+import com.vsmileemu.android.ui.rombrowser.ProviderDialog
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import androidx.compose.foundation.layout.Spacer
+import com.vsmileemu.android.data.model.VideoTiming
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AppSettingsScreen(
     currentStoragePath: String?,
     showFps: Boolean,
+    timing: VideoTiming,
+    onTiming: (VideoTiming) -> Unit,
     onBack: () -> Unit,
     onChangeStorageLocation: () -> Unit,
     onToggleFps: (Boolean) -> Unit
 ) {
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                title = { Text("Settings") },
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(Icons.Default.ArrowBack, "Back")
-                    }
-                }
-            )
-        }
-    ) { padding ->
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(padding)
-                .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
-        ) {
-            // Emulator settings section
-            Card(
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Column(
-                    modifier = Modifier.padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    Text(
-                        text = "Emulator Settings",
-                        style = MaterialTheme.typography.titleMedium
-                    )
-                    
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text("Show FPS Counter", style = MaterialTheme.typography.bodyMedium)
-                        Switch(
-                            checked = showFps,
-                            onCheckedChange = onToggleFps
-                        )
-                    }
+    val art: CartridgeArt = viewModel()
+    var editProvider by rememberSaveable { mutableStateOf(false) }
+    if (editProvider) ProviderDialog(art) { editProvider = false }
+    Scaffold(topBar = {
+        TopAppBar(title = { Text("Settings") }, navigationIcon = {
+            IconButton(onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Library") }
+        })
+    }) { padding ->
+        Column(Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).padding(22.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp)) {
+            Text("Library folder", style = MaterialTheme.typography.titleLarge)
+            Text(currentStoragePath ?: "No folder selected")
+            OutlinedButton(onChangeStorageLocation) { Text("Change folder") }
+            HorizontalDivider()
+            Text("Cartridge art", style = MaterialTheme.typography.titleLarge)
+            Text(art.provider?.host ?: "Local photos only", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            OutlinedButton({ editProvider = true }, enabled = art.progress == null) { Text("Cover provider") }
+            HorizontalDivider()
+            Text("Video timing", style = MaterialTheme.typography.titleLarge)
+            Text("Choose the console timing for the next game.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                VideoTiming.entries.forEach { mode ->
+                    FilterChip(mode == timing, { onTiming(mode) },
+                        { Text(if (mode == VideoTiming.PAL) "PAL · 50 Hz" else "NTSC · 60 Hz") })
                 }
             }
-            
-            // Storage location section
-            Card(
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Column(
-                    modifier = Modifier.padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    Text(
-                        text = "Storage Location",
-                        style = MaterialTheme.typography.titleMedium
-                    )
-                    
-                    Text(
-                        text = currentStoragePath ?: "Not set",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    
-                    Button(
-                        onClick = onChangeStorageLocation,
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.Folder,
-                            contentDescription = null,
-                            modifier = Modifier.size(20.dp)
-                        )
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text("Change Storage Location")
-                    }
-                }
-            }
-            
-            // About section
-            Card(
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Column(
-                    modifier = Modifier.padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    Text(
-                        text = "About",
-                        style = MaterialTheme.typography.titleMedium
-                    )
-                    
-                    Text(
-                        text = "V.Smile Emulator for Android",
-                        style = MaterialTheme.typography.bodyMedium
-                    )
-                    
-                    Text(
-                        text = "Place ROMs and BIOS in the selected storage folder",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-            }
+            SettingSwitch("Show frame rate", showFps, onToggleFps)
+            HorizontalDivider()
+            Text("Pause a game to adjust audio, screen size, touch controls and gamepad mappings.",
+                color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }
-

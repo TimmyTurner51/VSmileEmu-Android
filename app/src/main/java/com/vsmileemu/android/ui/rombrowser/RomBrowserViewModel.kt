@@ -13,7 +13,7 @@ import kotlinx.coroutines.launch
 
 data class RomBrowserState(
     val roms: List<Rom> = emptyList(),
-    val isLoading: Boolean = false,
+    val isLoading: Boolean = true,
     val error: String? = null,
     val biosUri: Uri? = null,
     val hasBios: Boolean = false
@@ -27,12 +27,11 @@ class RomBrowserViewModel(
     private val _state = MutableStateFlow(RomBrowserState())
     val state: StateFlow<RomBrowserState> = _state.asStateFlow()
     
-    init {
-        loadRoms()
-    }
+    private var scan: kotlinx.coroutines.Job? = null
     
     fun loadRoms() {
-        viewModelScope.launch {
+        scan?.cancel()
+        scan = viewModelScope.launch {
             _state.value = _state.value.copy(isLoading = true, error = null)
             
             try {
@@ -60,6 +59,8 @@ class RomBrowserViewModel(
                     isLoading = false
                 )
                 
+            } catch (cancel: kotlinx.coroutines.CancellationException) {
+                throw cancel
             } catch (e: Exception) {
                 _state.value = _state.value.copy(
                     isLoading = false,
@@ -68,10 +69,4 @@ class RomBrowserViewModel(
             }
         }
     }
-    
-    fun launchRom(rom: Rom) {
-        // This will be handled by the activity/navigation
-    }
 }
-
-

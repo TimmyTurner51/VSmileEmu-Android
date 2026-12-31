@@ -35,6 +35,7 @@ class AppPreferences(private val context: Context) {
         private val CONTROLLER_OPACITY = floatPreferencesKey("controller_opacity")
         private val CONTROLLER_SIZE = floatPreferencesKey("controller_size")
         private val HAPTIC_FEEDBACK = booleanPreferencesKey("haptic_feedback")
+        private val SMOOTH = booleanPreferencesKey("smooth_pixels")
         private val PIXEL_SCALE = stringPreferencesKey("pixel_scale")
         private val HIDE_CONTROLLER_WHEN_EXTERNAL = booleanPreferencesKey("hide_controller_when_external")
         private val CONTROLLER_LAYOUT = stringPreferencesKey("controller_layout")
@@ -116,7 +117,7 @@ class AppPreferences(private val context: Context) {
     
     // Individual setting accessors
     val showFps: Flow<Boolean> = context.dataStore.data.map { preferences ->
-        preferences[SHOW_FPS] ?: true  // Default to showing FPS
+        preferences[SHOW_FPS] ?: false
     }
     
     suspend fun setShowFps(show: Boolean) {
@@ -125,6 +126,20 @@ class AppPreferences(private val context: Context) {
         }
     }
     
+    val smoothPixels = context.dataStore.data.map { it[SMOOTH] ?: false }
+    suspend fun setSmoothPixels(enabled: Boolean) {
+        context.dataStore.edit { it[SMOOTH] = enabled }
+    }
+
+    val audioEnabled = context.dataStore.data.map { it[AUDIO_ENABLED] ?: true }
+    suspend fun setAudioEnabled(enabled: Boolean) {
+        context.dataStore.edit { it[AUDIO_ENABLED] = enabled }
+    }
+
+    suspend fun setVideoTiming(timing: VideoTiming) {
+        context.dataStore.edit { it[VIDEO_TIMING] = timing.name }
+    }
+
     val pixelScale: Flow<String> = context.dataStore.data.map { preferences ->
         preferences[PIXEL_SCALE] ?: "FIT_SCREEN"
     }
@@ -147,7 +162,7 @@ class AppPreferences(private val context: Context) {
 
     val controllerLayout: Flow<ColorButtonLayout> = context.dataStore.data.map { preferences ->
         preferences[CONTROLLER_LAYOUT]?.let { runCatching { ColorButtonLayout.valueOf(it) }.getOrNull() }
-            ?: ColorButtonLayout.GRID
+            ?: ColorButtonLayout.CLASSIC
     }
 
     suspend fun setControllerLayout(layout: ColorButtonLayout) {
@@ -175,9 +190,11 @@ class AppPreferences(private val context: Context) {
 
     suspend fun setControllerMapping(action: ControllerAction, keyCode: Int) {
         context.dataStore.edit { preferences ->
+            val oldKey = preferences[controllerMappingKey(action)] ?: action.defaultKeyCode
             ControllerAction.entries.forEach { other ->
-                if (preferences[controllerMappingKey(other)] == keyCode && other != action) {
-                    preferences.remove(controllerMappingKey(other))
+                val assigned = preferences[controllerMappingKey(other)] ?: other.defaultKeyCode
+                if (assigned == keyCode && other != action) {
+                    preferences[controllerMappingKey(other)] = oldKey
                 }
             }
             preferences[controllerMappingKey(action)] = keyCode
@@ -192,6 +209,3 @@ class AppPreferences(private val context: Context) {
         }
     }
 }
-
-
-

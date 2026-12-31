@@ -55,7 +55,7 @@ Java_com_vsmileemu_android_core_EmulatorCore_nativeInit(
         jobject /* this */,
         jbyteArray sysrom,
         jbyteArray cartrom,
-        jint cartSize,
+        jint /* cartSize */,
         jboolean usePAL) {
     
     try {
@@ -77,7 +77,7 @@ Java_com_vsmileemu_android_core_EmulatorCore_nativeInit(
             std::memcpy(sysrom_data.get(), sysrom_bytes, sysrom_len);
             env->ReleaseByteArrayElements(sysrom, sysrom_bytes, JNI_ABORT);
             
-            LOGI("System ROM loaded (%zu bytes)", sysrom_len);
+            LOGI("System ROM loaded (%d bytes)", sysrom_len);
         } else {
             // Provide dummy ROM if none provided
             sysrom_data->fill(0);
@@ -147,64 +147,33 @@ Java_com_vsmileemu_android_core_EmulatorCore_nativeRunFrame(
         return;
     }
     
-    static int frame_counter = 0;
-    if (frame_counter < 3) {
-        LOGI("runFrame: Calling RunFrame() #%d", frame_counter);
-    }
-    
     g_vsmile->RunFrame();
-    
-    if (frame_counter < 3) {
-        LOGI("runFrame: RunFrame() #%d completed", frame_counter);
-    }
-    frame_counter++;
 }
 
-/**
- * Get the current video frame (320x240 RGB565 format)
- * @return ByteArray containing frame data
- */
-JNIEXPORT jbyteArray JNICALL
-Java_com_vsmileemu_android_core_EmulatorCore_nativeGetFrameBuffer(
-        JNIEnv* env,
-        jobject /* this */) {
-    
-    if (!g_vsmile) {
-        LOGE("getFrameBuffer: g_vsmile is NULL!");
-        return nullptr;
+// The desktop renderer samples RGB555 and ignores bit 15. Expand the green
+// channel by repeating its high bit, so full white stays white in RGB565.
+JNIEXPORT jboolean JNICALL
+Java_com_vsmileemu_android_core_EmulatorCore_nativeRender(
+        JNIEnv* env, jobject, jobject buffer) {
+    constexpr size_t pixels = 320 * 240;
+    if (!g_vsmile || env->GetDirectBufferCapacity(buffer) < static_cast<jlong>(pixels * 2)) return JNI_FALSE;
+    auto* dst = static_cast<uint16_t*>(env->GetDirectBufferAddress(buffer));
+    const auto picture = g_vsmile->GetPicture();
+    if (!dst || picture.size() != pixels * 2) return JNI_FALSE;
+    for (size_t i = 0; i < pixels; ++i) {
+        const unsigned rgb = picture[2*i] | (picture[2*i + 1] << 8);
+        dst[i] = ((rgb & 0x7fe0) << 1) | ((rgb & 0x200) >> 4) | (rgb & 31);
     }
-    
-    auto picture = g_vsmile->GetPicture();
-    LOGI("getFrameBuffer: picture.size() = %zu", picture.size());
-    
-    if (picture.size() == 0) {
-        LOGE("getFrameBuffer: picture is EMPTY!");
-        // Return an empty array instead of null for clarity
-        return env->NewByteArray(0);
-    }
-    
-    jbyteArray result = env->NewByteArray(static_cast<jsize>(picture.size()));
-    
-    if (result == nullptr) {
-        LOGE("getFrameBuffer: NewByteArray FAILED!");
-        return nullptr;
-    }
-    
-    env->SetByteArrayRegion(result, 0, static_cast<jsize>(picture.size()),
-                            reinterpret_cast<const jbyte*>(picture.data()));
-    
-    LOGI("getFrameBuffer: Returning %zu bytes", picture.size());
-    return result;
+    return JNI_TRUE;
 }
 
-/**
- * Get audio samples for the current frame
- * @return ShortArray containing stereo audio samples
- * 
- * IMPORTANT: VSmile SPU outputs UNSIGNED 16-bit audio (0-65535)
- * but Android AudioTrack expects SIGNED 16-bit (-32768 to 32767)
- * We need to convert by subtracting 32768 (or XOR with 0x8000)
- */
+JNIEXPORT jint JNICALL
+Java_com_vsmileemu_android_core_EmulatorCore_nativeLights(JNIEnv*, jobject) {
+    if (!g_vsmile) return 0;
+    const auto leds = g_vsmile->GetControllerLed();
+    return (leds.red << 3) | (leds.yellow << 2) | (leds.blue << 1) | leds.green;
+}
+
 JNIEXPORT jshortArray JNICALL
 Java_com_vsmileemu_android_core_EmulatorCore_nativeGetAudioSamples(
         JNIEnv* env,

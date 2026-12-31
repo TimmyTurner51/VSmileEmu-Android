@@ -29,3 +29,9 @@ Thumbs.db
 # Scripts
 *.ps1
 
+# Local preview and signing material
+/app/src/debug/assets/personal-provider
+*.jks
+*.keystore
+*.p12
+*.pfx

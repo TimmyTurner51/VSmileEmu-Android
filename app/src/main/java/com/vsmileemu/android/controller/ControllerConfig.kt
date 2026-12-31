@@ -14,9 +14,10 @@ enum class ControllerAction(val displayName: String, val defaultKeyCode: Int) {
 }
 
 enum class ColorButtonLayout(val displayName: String) {
-    GRID("2 × 2 Grid"),
-    HORIZONTAL("Horizontal Row"),
-    DIAMOND("Diamond Cross")
+    CLASSIC("Classic"),
+    GRID("Grid"),
+    HORIZONTAL("Row"),
+    DIAMOND("Diamond")
 }
 
 enum class ColorButtonAnchor(val displayName: String) {
@@ -39,4 +40,3 @@ val controllerKeyOptions = listOf(
     ControllerKeyOption(KeyEvent.KEYCODE_BUTTON_THUMBL, "Left Stick Click"),
     ControllerKeyOption(KeyEvent.KEYCODE_BUTTON_THUMBR, "Right Stick Click")
 )
-

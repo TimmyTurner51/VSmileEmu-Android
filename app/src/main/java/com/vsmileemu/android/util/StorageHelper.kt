@@ -197,7 +197,17 @@ class StorageHelper(private val context: Context) {
     suspend fun readFile(uri: Uri): ByteArray? = withContext(Dispatchers.IO) {
         try {
             context.contentResolver.openInputStream(uri)?.use { input ->
-                input.readBytes()
+                // The largest supported cartridge is 8 MiB. Bound the read even
+                // when a document provider does not advertise its size.
+                val output = java.io.ByteArrayOutputStream()
+                val block = ByteArray(65536)
+                while (true) {
+                    val count = input.read(block)
+                    if (count < 0) break
+                    if (output.size() + count > 8 * 1024 * 1024) return@withContext null
+                    output.write(block, 0, count)
+                }
+                output.toByteArray()
             }
         } catch (e: Exception) {
             null
@@ -243,7 +253,3 @@ class StorageHelper(private val context: Context) {
         return DocumentFile.fromSingleUri(context, uri)?.length() ?: 0L
     }
 }
-
-
-
-
